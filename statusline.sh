@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Claude Code status line — three lines:
 #   [Model (1M context) · effort: high · thinking · fast] | project-dir git:(branch)
-#   Context  ████░░░░░░ 45%
-#   Usage    ███░░░░░░░ 36% (resets in 4h 3m) | Weekly █████░░░░░ 52% (resets in 3d 21h) | Fable █░░░░░░░░░ 4% (resets in 1d 8h)
+#   Context  ▉▉▉▉▉░░░░░░░  45%
+#   Usage    ▉▉▉▉░░░░░░░░  36% (resets in 4h 3m) | Weekly ▉▉▉▉▉▉░░░░░░  52% (resets in 3d 21h) | Fable ░░░░░░░░░░░░  4% (resets in 1d 8h)
 #
 # Reads the status line JSON payload from stdin.
 # Docs: https://code.claude.com/docs/en/statusline
@@ -41,6 +41,8 @@ RED="${ESC}[31m"
 GREEN="${ESC}[32m"
 YELLOW="${ESC}[33m"
 BLUE="${ESC}[34m"
+BBLUE="${ESC}[94m"
+GRAY="${ESC}[90m"
 
 # 200000 -> "200K", 1000000 -> "1M"
 if [ "$ctx_size" -ge 1000000 ]; then
@@ -49,21 +51,26 @@ else
   ctx_label="$((ctx_size / 1000))K"
 fi
 
+# Base color per bar ($2), escalating to yellow at 70% and red at 90%
 bar_color() {
-  if [ "$1" -ge 80 ]; then printf '%s' "$RED"
-  elif [ "$1" -ge 50 ]; then printf '%s' "$YELLOW"
-  else printf '%s' "$GREEN"
+  if [ "$1" -ge 90 ]; then printf '%s' "$RED"
+  elif [ "$1" -ge 70 ]; then printf '%s' "$YELLOW"
+  else printf '%s' "$2"
   fi
 }
 
+# Segmented bar: colored ▉ cells for the used part (the 7/8-width block leaves
+# a thin divider between cells), dim dotted ░ cells for the unused part
 bar() {
-  local pct=$1 width=10 filled out="" i=0
-  filled=$((pct / 10))
+  local pct=$1 color=$2 width=12 filled i=0 out
+  filled=$(((pct * width + 50) / 100))
   [ "$filled" -gt "$width" ] && filled=$width
   [ "$filled" -lt 0 ] && filled=0
-  while [ "$i" -lt "$filled" ]; do out="${out}█"; i=$((i + 1)); done
+  out="$color"
+  while [ "$i" -lt "$filled" ]; do out="${out}▉"; i=$((i + 1)); done
+  out="${out}${RESET}${GRAY}"
   while [ "$i" -lt "$width" ]; do out="${out}░"; i=$((i + 1)); done
-  printf '%s' "$out"
+  printf '%s' "${out}${RESET}"
 }
 
 # " (resets in 4h 3m)" for a future epoch, empty otherwise
@@ -141,19 +148,19 @@ extras=""
 
 printf '%b\n' "${BOLD}[${model} (${ctx_label} context)${extras}]${RESET} ${DIM}|${RESET} ${YELLOW}$(basename "$cwd")${RESET}${git_part}"
 
-# Line 2: context window usage
-c=$(bar_color "$ctx_pct")
-printf '%b\n' "${DIM}$(printf '%-8s' 'Context')${RESET} ${c}$(bar "$ctx_pct") ${ctx_pct}%${RESET}"
+# Line 2: context window usage — green like the reference layout
+c=$(bar_color "$ctx_pct" "$GREEN")
+printf '%b\n' "${DIM}$(printf '%-8s' 'Context')${RESET} $(bar "$ctx_pct" "$c")  ${c}${ctx_pct}%${RESET}"
 
 # Line 3: rate limits — hidden entirely when the data is absent (e.g. API-key billing)
 usage_line=""
 if [ "$five_pct" -ge 0 ]; then
-  c=$(bar_color "$five_pct")
-  usage_line="${DIM}$(printf '%-8s' 'Usage')${RESET} ${c}$(bar "$five_pct") ${five_pct}%${RESET}${DIM}$(resets_suffix "$five_reset")${RESET}"
+  c=$(bar_color "$five_pct" "$BBLUE")
+  usage_line="${DIM}$(printf '%-8s' 'Usage')${RESET} $(bar "$five_pct" "$c")  ${c}${five_pct}%${RESET}${DIM}$(resets_suffix "$five_reset")${RESET}"
 fi
 if [ "$week_pct" -ge 0 ]; then
-  c=$(bar_color "$week_pct")
-  week_part="${c}$(bar "$week_pct") ${week_pct}%${RESET}${DIM}$(resets_suffix "$week_reset")${RESET}"
+  c=$(bar_color "$week_pct" "$BBLUE")
+  week_part="$(bar "$week_pct" "$c")  ${c}${week_pct}%${RESET}${DIM}$(resets_suffix "$week_reset")${RESET}"
   if [ -n "$usage_line" ]; then
     usage_line="${usage_line} ${DIM}|${RESET} ${DIM}Weekly${RESET} ${week_part}"
   else
@@ -166,8 +173,8 @@ if [ -n "$scoped" ]; then
 $scoped
 EOF
   if [ "$s_pct" -ge 0 ] 2>/dev/null; then
-    c=$(bar_color "$s_pct")
-    s_part="${c}$(bar "$s_pct") ${s_pct}%${RESET}${DIM}$(resets_suffix "$s_reset")${RESET}"
+    c=$(bar_color "$s_pct" "$BBLUE")
+    s_part="$(bar "$s_pct" "$c")  ${c}${s_pct}%${RESET}${DIM}$(resets_suffix "$s_reset")${RESET}"
     if [ -n "$usage_line" ]; then
       usage_line="${usage_line} ${DIM}|${RESET} ${DIM}${s_label}${RESET} ${s_part}"
     else

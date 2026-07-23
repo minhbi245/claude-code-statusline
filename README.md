@@ -4,11 +4,11 @@ A clean three-line status line for [Claude Code](https://code.claude.com): model
 
 ```text
 [Opus 4.8 (1M context) · effort: high · thinking] | my-project git:(feat/my-branch) ✗
-Context  ████░░░░░░ 45%
-Usage    ███░░░░░░░ 36% (resets in 4h 3m) | Weekly █████░░░░░ 52% (resets in 3d 21h) | Fable █░░░░░░░░░ 4% (resets in 1d 8h)
+Context  ▉▉▉▉▉░░░░░░░  45%
+Usage    ▉▉▉▉░░░░░░░░  36% (resets in 4h 3m) | Weekly ▉▉▉▉▉▉░░░░░░  52% (resets in 3d 21h) | Fable ░░░░░░░░░░░░  4% (resets in 1d 8h)
 ```
 
-Bars are green below 50%, yellow from 50%, red from 80%.
+Bars are segmented cells: the used part is solid (green for context, blue for rate limits), the unused part stays as dim dotted cells. Colors escalate to yellow at 70% and red at 90%.
 
 ## Install
 
