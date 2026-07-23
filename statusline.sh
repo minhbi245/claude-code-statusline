@@ -2,7 +2,7 @@
 # Claude Code status line — three lines:
 #   [Model (1M context) · effort: high · thinking · fast] | project-dir git:(branch)
 #   Context  ████░░░░░░ 45%
-#   Usage    ███░░░░░░░ 36% (resets in 4h 3m) | Weekly █████░░░░░ 52% (resets in 3d 21h)
+#   Usage    ███░░░░░░░ 36% (resets in 4h 3m) | Weekly █████░░░░░ 52% (resets in 3d 21h) | Fable █░░░░░░░░░ 4% (resets in 1d 8h)
 #
 # Reads the status line JSON payload from stdin.
 # Docs: https://code.claude.com/docs/en/statusline
@@ -80,6 +80,45 @@ resets_suffix() {
   fi
 }
 
+# Model-scoped weekly limit (the "Current week (Fable)" row in /usage). Claude
+# Code doesn't include it in the status line payload, so this reads the same
+# OAuth usage endpoint /usage does, cached for 60s. Needs a Claude subscription
+# login; the token comes from the macOS Keychain (or ~/.claude/.credentials.json
+# on Linux) and is only ever sent to api.anthropic.com — never written to disk.
+# Prints "label<TAB>percent<TAB>reset_epoch" or nothing.
+# Set STATUSLINE_NO_USAGE_API=1 to disable the fetch entirely.
+scoped_weekly() {
+  [ "${STATUSLINE_NO_USAGE_API:-0}" = "1" ] && return 0
+  local cache="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline-usage-cache.json"
+  local now mtime age tok
+  now=$(date +%s)
+  mtime=$(stat -f %m "$cache" 2>/dev/null || stat -c %Y "$cache" 2>/dev/null || echo 0)
+  age=$((now - mtime))
+  if [ "$age" -gt 60 ]; then
+    tok=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null |
+      jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
+    [ -z "$tok" ] && tok=$(jq -r '.claudeAiOauth.accessToken // empty' "$HOME/.claude/.credentials.json" 2>/dev/null)
+    if [ -n "$tok" ]; then
+      if curl -sf -m 2 https://api.anthropic.com/api/oauth/usage \
+        -H "Authorization: Bearer $tok" \
+        -H "anthropic-beta: oauth-2025-04-20" -o "$cache.tmp" 2>/dev/null; then
+        mv "$cache.tmp" "$cache"
+      else
+        rm -f "$cache.tmp"
+        touch "$cache" 2>/dev/null || true # keep stale data, back off for 60s
+      fi
+    fi
+  fi
+  [ -f "$cache" ] || return 0
+  jq -r '
+    (.limits // [])[]
+    | select(.kind == "weekly_scoped" and .scope.model.display_name != null)
+    | [ .scope.model.display_name,
+        (.percent // 0 | round),
+        ((.resets_at // "") | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | (try fromdateiso8601 catch 0)) ]
+    | @tsv' "$cache" 2>/dev/null | head -1
+}
+
 # Line 1: model + context size, project dir, git branch with dirty marker
 git_part=""
 if GIT_OPTIONAL_LOCKS=0 git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -121,6 +160,22 @@ if [ "$week_pct" -ge 0 ]; then
     usage_line="${DIM}$(printf '%-8s' 'Weekly')${RESET} ${week_part}"
   fi
 fi
+scoped=$(scoped_weekly)
+if [ -n "$scoped" ]; then
+  IFS=$'\t' read -r s_label s_pct s_reset <<EOF
+$scoped
+EOF
+  if [ "$s_pct" -ge 0 ] 2>/dev/null; then
+    c=$(bar_color "$s_pct")
+    s_part="${c}$(bar "$s_pct") ${s_pct}%${RESET}${DIM}$(resets_suffix "$s_reset")${RESET}"
+    if [ -n "$usage_line" ]; then
+      usage_line="${usage_line} ${DIM}|${RESET} ${DIM}${s_label}${RESET} ${s_part}"
+    else
+      usage_line="${DIM}$(printf '%-8s' "$s_label")${RESET} ${s_part}"
+    fi
+  fi
+fi
+
 [ -n "$usage_line" ] && printf '%b\n' "$usage_line"
 
 exit 0

@@ -5,7 +5,7 @@ A clean three-line status line for [Claude Code](https://code.claude.com): model
 ```text
 [Opus 4.8 (1M context) · effort: high · thinking] | my-project git:(feat/my-branch) ✗
 Context  ████░░░░░░ 45%
-Usage    ███░░░░░░░ 36% (resets in 4h 3m) | Weekly █████░░░░░ 52% (resets in 3d 21h)
+Usage    ███░░░░░░░ 36% (resets in 4h 3m) | Weekly █████░░░░░ 52% (resets in 3d 21h) | Fable █░░░░░░░░░ 4% (resets in 1d 8h)
 ```
 
 Bars are green below 50%, yellow from 50%, red from 80%.
@@ -40,13 +40,14 @@ Re-running it is safe — it just refreshes the script and takes a new backup.
 
 - The model segment also shows the reasoning effort level (`effort: high`), `thinking` when extended thinking is on, and `fast` when fast mode is on — each hides itself when Claude Code doesn't report the field.
 - The rate-limit line only appears on Claude Pro/Max subscriptions — Claude Code doesn't provide `rate_limits` on API-key billing, so the line hides itself.
+- The model-scoped weekly segment (the "Current week (Fable)" row in `/usage`) isn't in the status line payload, so the script reads the same OAuth usage endpoint `/usage` does, cached for 60 s in `~/.claude/statusline-usage-cache.json`. The OAuth token is read from the macOS Keychain (`Claude Code-credentials`) or `~/.claude/.credentials.json` on Linux, kept in memory, and only sent to `api.anthropic.com`. This endpoint is unofficial and may change; the segment hides itself on any failure. Set `STATUSLINE_NO_USAGE_API=1` to disable the fetch entirely.
 - Context percentage can be empty right at session start (before the first API response); it shows `0%` until then.
 - `CLAUDE_CONFIG_DIR` is honored if you keep your Claude config somewhere other than `~/.claude`.
 
 ## Uninstall
 
 ```sh
-rm ~/.claude/statusline.sh
+rm ~/.claude/statusline.sh ~/.claude/statusline-usage-cache.json
 ```
 
 Then restore the newest `~/.claude/settings.json.backup-*`, or delete the `statusLine` key:
