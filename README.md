@@ -3,7 +3,7 @@
 A clean three-line status line for [Claude Code](https://code.claude.com): model + context size, project directory, git branch, a context-window bar, and 5-hour / weekly rate-limit bars with reset countdowns.
 
 ```text
-[Opus 4.8 (1M context)] | my-project git:(feat/my-branch) ✗
+[Opus 4.8 (1M context) · effort: high · thinking] | my-project git:(feat/my-branch) ✗
 Context  ████░░░░░░ 45%
 Usage    ███░░░░░░░ 36% (resets in 4h 3m) | Weekly █████░░░░░ 52% (resets in 3d 21h)
 ```
@@ -38,6 +38,7 @@ Re-running it is safe — it just refreshes the script and takes a new backup.
 
 ## Notes
 
+- The model segment also shows the reasoning effort level (`effort: high`), `thinking` when extended thinking is on, and `fast` when fast mode is on — each hides itself when Claude Code doesn't report the field.
 - The rate-limit line only appears on Claude Pro/Max subscriptions — Claude Code doesn't provide `rate_limits` on API-key billing, so the line hides itself.
 - Context percentage can be empty right at session start (before the first API response); it shows `0%` until then.
 - `CLAUDE_CONFIG_DIR` is honored if you keep your Claude config somewhere other than `~/.claude`.

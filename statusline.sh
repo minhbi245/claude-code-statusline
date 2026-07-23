@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code status line — three lines:
-#   [Model (1M context)] | project-dir git:(branch)
+#   [Model (1M context) · effort: high · thinking · fast] | project-dir git:(branch)
 #   Context  ████░░░░░░ 45%
 #   Usage    ███░░░░░░░ 36% (resets in 4h 3m) | Weekly █████░░░░░ 52% (resets in 3d 21h)
 #
@@ -18,7 +18,10 @@ parsed=$(printf '%s' "$input" | jq -r '
     (.rate_limits.five_hour.used_percentage // -1 | round),
     (.rate_limits.five_hour.resets_at // 0 | round),
     (.rate_limits.seven_day.used_percentage // -1 | round),
-    (.rate_limits.seven_day.resets_at // 0 | round)
+    (.rate_limits.seven_day.resets_at // 0 | round),
+    (.effort.level // "-"),
+    (.thinking.enabled // false),
+    (.fast_mode // false)
   ] | @tsv' 2>/dev/null) || parsed=''
 
 if [ -z "$parsed" ]; then
@@ -26,7 +29,7 @@ if [ -z "$parsed" ]; then
   exit 0
 fi
 
-IFS=$'\t' read -r model ctx_size cwd ctx_pct five_pct five_reset week_pct week_reset <<EOF
+IFS=$'\t' read -r model ctx_size cwd ctx_pct five_pct five_reset week_pct week_reset effort thinking fast <<EOF
 $parsed
 EOF
 
@@ -91,7 +94,13 @@ if GIT_OPTIONAL_LOCKS=0 git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null
   fi
 fi
 
-printf '%b\n' "${BOLD}[${model} (${ctx_label} context)]${RESET} ${DIM}|${RESET} ${YELLOW}$(basename "$cwd")${RESET}${git_part}"
+# Model extras — each hides itself when the field is absent or off
+extras=""
+[ "$effort" != "-" ] && [ -n "$effort" ] && extras="${extras} · effort: ${effort}"
+[ "$thinking" = "true" ] && extras="${extras} · thinking"
+[ "$fast" = "true" ] && extras="${extras} · fast"
+
+printf '%b\n' "${BOLD}[${model} (${ctx_label} context)${extras}]${RESET} ${DIM}|${RESET} ${YELLOW}$(basename "$cwd")${RESET}${git_part}"
 
 # Line 2: context window usage
 c=$(bar_color "$ctx_pct")
